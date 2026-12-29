@@ -1,5 +1,7 @@
 # FHIR Lens
 
+[![CI](https://github.com/battlefield6348/fhir-lens/actions/workflows/ci.yml/badge.svg)](https://github.com/battlefield6348/fhir-lens/actions/workflows/ci.yml)
+
 唯讀的 FHIR R4 檢視器：以清單查詢 Resource，並可沿著引用與被引用關係逐筆切換。
 
 ## 使用
@@ -37,5 +39,6 @@ docker compose up -d --build
 ## 測試
 
 ```sh
+npm run lint
 npm test
 ```
