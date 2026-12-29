@@ -1,0 +1,79 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Lint、型別、測試、相依套件
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+        if: ${{ !cancelled() }}
+      - run: npm test
+        if: ${{ !cancelled() }}
+      - run: npm audit --audit-level=high
+        if: ${{ !cancelled() }}
+
+  secrets:
+    name: 機敏資料
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      VERSION: 8.30.1
+      SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # 掃描完整歷史，不只最新版本
+          persist-credentials: false
+      - name: 不允許提交 .env
+        run: |
+          files=$(git log --all --format= --name-only -- '.env*' '**/.env*' | grep -vE '(^|/)\.env\.example$' | sort -u || true)
+          [ -z "$files" ] || { echo "::error::歷史中有 .env 檔案：$files"; exit 1; }
+      - name: gitleaks
+        run: |
+          curl -fsSL -o /tmp/gitleaks.tgz "https://github.com/gitleaks/gitleaks/releases/download/v$VERSION/gitleaks_${VERSION}_linux_x64.tar.gz"
+          echo "$SHA256  /tmp/gitleaks.tgz" | sha256sum -c -
+          tar -xzf /tmp/gitleaks.tgz -C /tmp gitleaks
+          /tmp/gitleaks git --redact --verbose .
+
+  docker:
+    name: Docker 映像檔與唯讀限制
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker build -t fhir-lens .
+      - name: 啟動後首頁正常，異動請求回 405
+        run: |
+          docker run -d --name app -p 127.0.0.1:5173:5173 fhir-lens
+          curl -fsS --retry 20 --retry-delay 1 --retry-all-errors -o /dev/null http://localhost:5173/
+          for method in POST PUT PATCH DELETE; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' -X "$method" http://localhost:5173/fhir/Patient/1)
+            echo "$method $code"
+            [ "$code" = 405 ]
+          done
+      - if: failure()
+        run: docker logs app
