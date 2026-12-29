@@ -1,0 +1,14 @@
+name: fhir-lens
+services:
+  fhir-lens:
+    build: .
+    init: true
+    restart: unless-stopped
+    environment:
+      ENV_DIR: /config
+    volumes:
+      # 掛目錄而非單一 .env：編輯器以新檔取代舊檔時，單檔掛載會讀到舊內容
+      - .:/config:ro
+    ports:
+      # 只開放本機：能連到的人都能讀取 FHIR 資料
+      - "127.0.0.1:5173:5173"
