@@ -19,6 +19,14 @@ async function load() {
 }
 load()
 
+// 聚焦時清空，datalist 才會列出全部類型；離開時還原成目前類型
+function pick(input: HTMLInputElement) {
+  const type = types.value.find((t) => t.toLowerCase() === input.value.trim().toLowerCase())
+  if (!type) return
+  router.push('/' + type)
+  input.blur()
+}
+
 watchEffect(() => {
   if (route.path === '/' && types.value.length)
     router.replace('/' + (types.value.includes('Patient') ? 'Patient' : types.value[0]))
@@ -30,9 +38,18 @@ watchEffect(() => {
     <RouterLink to="/" class="brand">FHIR Lens</RouterLink>
     <label v-if="cap">
       Resource 類型
-      <select :value="route.params.type" @change="router.push('/' + ($event.target as HTMLSelectElement).value)">
-        <option v-for="t in types" :key="t">{{ t }}</option>
-      </select>
+      <input
+        :value="route.params.type"
+        :placeholder="String(route.params.type ?? '')"
+        list="types"
+        autocomplete="off"
+        @focus="($event.target as HTMLInputElement).value = ''"
+        @change="pick($event.target as HTMLInputElement)"
+        @blur="($event.target as HTMLInputElement).value = String(route.params.type ?? '')"
+      />
+      <datalist id="types">
+        <option v-for="t in types" :key="t" :value="t" />
+      </datalist>
     </label>
     <span class="badge">唯讀</span>
   </header>

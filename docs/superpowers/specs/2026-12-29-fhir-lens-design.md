@@ -40,7 +40,7 @@ Vue 3、TypeScript、Vite、vue-router，以原生 `fetch` 呼叫 API，以 Vite
 
 ## 清單頁 `/:type`
 
-- **類型選單**：列出 `/metadata` 中支援搜尋的 Resource 類型。首頁 `/` 導向 `/Patient`；server 沒有 Patient 時導向第一個類型。
+- **類型選單**：列出 `/metadata` 中支援搜尋的 Resource 類型。可打字篩選，不分大小寫。首頁 `/` 導向 `/Patient`；server 沒有 Patient 時導向第一個類型。
 - **欄位**：固定顯示 ID 與更新時間，中間為該類型的 FHIR R4 必填欄位，R4 沒有必填欄位的類型顯示摘要。勾選「標示 TW Core 必填欄位」後，原有欄位保留，屬於 TW Core 1.0.0 必填的在欄名旁以圓點標示，尚未顯示的接在後面；選擇會記在瀏覽器。Observation 只有細分 profile，取任一 profile 的必填欄位。沒有 TW Core profile 的類型不顯示勾選框。對照表 `src/required.json` 由 `scripts/required.mjs` 從官方套件產生。
 - **搜尋**：先選 server 宣告的搜尋參數，再輸入值。可同時套用多個條件，條件之間為 AND。
 - **表頭凍結**：清單與關聯表格在表格內捲動，欄名固定在上方；換頁後回到第一列。
