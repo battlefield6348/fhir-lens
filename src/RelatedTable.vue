@@ -13,7 +13,7 @@ const controller = new AbortController()
 onUnmounted(() => controller.abort())
 
 const supported = props.cap.types.has(props.node.type)
-const columns = supported ? requiredColumns(props.node.type, twCore.value) : []
+const columns = computed(() => (supported ? requiredColumns(props.node.type, twCore.value) : []))
 const table = ref<HTMLElement>()
 const bundle = shallowRef<Bundle>()
 const offset = ref(0)

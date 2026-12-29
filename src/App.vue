@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed, shallowRef, watchEffect } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { hasTwCore } from './display'
 import { loadCapability, type Capability } from './fhir'
+import { twCore } from './settings'
 
 const route = useRoute()
 const router = useRouter()
@@ -50,6 +52,10 @@ watchEffect(() => {
       <datalist id="types">
         <option v-for="t in types" :key="t" :value="t" />
       </datalist>
+    </label>
+    <!-- 詳細頁的關聯資料可能是其他類型，一律顯示 -->
+    <label v-if="cap && (route.params.id || hasTwCore(String(route.params.type)))">
+      <input v-model="twCore" type="checkbox" /> 標示 TW Core 必填欄位 <span class="tw-core" aria-hidden="true" />
     </label>
     <span class="badge">唯讀</span>
   </header>

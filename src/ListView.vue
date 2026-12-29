@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter, type LocationQueryRaw } from 'vue-router'
-import { hasTwCore, requiredColumns } from './display'
+import { requiredColumns } from './display'
 import { fhirGet, matches, pagePath, type Bundle, type Capability } from './fhir'
 import { trail } from './graph'
 import { twCore } from './settings'
@@ -78,9 +78,9 @@ const toggleSort = (p: string) => go(filters.value, sort.value === p ? '-' + p :
 const ariaSort = (p?: string) => (!p ? undefined : sort.value === p ? 'ascending' : sort.value === '-' + p ? 'descending' : 'none')
 const arrow = (p: string) => (sort.value === p ? '▲' : sort.value === '-' + p ? '▼' : '↕')
 watch(twCore, () => {
-  // 排序中的欄位消失時一併取消排序，避免看不出目前的順序
+  // 排序中的欄位消失時（含在詳細頁取消勾選後返回）一併取消排序，避免看不出目前的順序
   if (sort.value && !columns.value.some((c) => c.sort === sort.value.replace(/^-/, ''))) go(filters.value, '')
-})
+}, { immediate: true })
 const toPage = (page: string) => router.push({ path: ownPath, query: { ...route.query, [PAGE]: page } })
 </script>
 
@@ -92,7 +92,6 @@ const toPage = (page: string) => router.push({ path: ownPath, query: { ...route.
     </select>
     <input v-model="value" type="search" aria-label="搜尋值" :placeholder="hint" />
     <button>搜尋</button>
-    <label v-if="hasTwCore(type)"><input v-model="twCore" type="checkbox" /> 標示 TW Core 必填欄位 <span class="tw-core" aria-hidden="true" /></label>
   </form>
   <ul v-if="filters.length" class="chips" aria-label="目前的搜尋條件">
     <li v-for="([k, v], i) in filters" :key="i">
