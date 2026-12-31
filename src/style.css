@@ -27,6 +27,7 @@ button:not(:disabled) { cursor: pointer; }
 .tw-core { display: inline-block; width: 8px; height: 8px; margin-left: 2px; border-radius: 50%; background: light-dark(#d9480f, #ff922b); vertical-align: middle; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; padding: 0; margin: 0 0 12px; }
 .chips li { border: 1px solid var(--line); border-radius: 6px; padding: 2px 4px 2px 10px; background: var(--panel); }
+.chips input { max-width: 60vw; field-sizing: content; border: 0; border-bottom: 1px dashed var(--line); border-radius: 0; padding: 2px; background: none; }
 .chips button { border: 0; padding: 2px 6px; background: none; }
 .table { overflow: auto; max-height: 75dvh; scroll-padding-top: 44px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
 .table[aria-busy='true'] { opacity: .6; }
@@ -44,6 +45,7 @@ summary { cursor: pointer; padding: 4px 0; }
 .stage { --stage: #0c3f50; background: var(--stage); color: #fff; margin: -16px -24px 20px; }
 .crumbs { display: flex; flex-wrap: wrap; gap: 2px; align-items: center; padding: 10px 14px 0; }
 .crumbs a { color: #bfe3ee; text-decoration: none; padding: 4px 10px; border-radius: 6px; max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.crumbs .back { border: 1px solid #bfe3ee80; }
 .crumbs a:hover { background: #ffffff1f; }
 .crumbs a[aria-current] { color: #fff; font-weight: 700; }
 .stage :focus-visible { outline-color: #ffd35c; }

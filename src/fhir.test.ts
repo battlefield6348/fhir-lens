@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { afterEach, expect, test, vi } from 'vitest'
 import { observationValue, requiredColumns, text } from './display'
-import { extractRefs, fhirGet, pagePath, parseTarget, pool, reverseQueries } from './fhir'
+import { extractRefs, fhirGet, pagePath, parseQuery, parseTarget, pool, reverseQueries } from './fhir'
 import { pickNodes } from './graph'
 
 const BASE = 'https://example.org/fhir'
@@ -68,6 +68,13 @@ test('分頁連結一律改走設定的 server', () => {
   expect(page('http://internal:8080/fhir?_getpages=a&_getpagesoffset=20')).toBe('?_getpages=a&_getpagesoffset=20')
   expect(page('http://internal:8080/fhir/Patient?page=2')).toBe('/Patient?page=2')
   expect(pagePath({}, 'next', types)).toBeUndefined()
+})
+
+test('解析自行輸入的查詢', () => {
+  expect(parseQuery('?_sort=-_lastUpdated&_count=5')).toEqual([['_sort', '-_lastUpdated'], ['_count', '5']])
+  expect(parseQuery('date=ge2024-01-01T00:00:00+08:00')).toEqual([['date', 'ge2024-01-01T00:00:00+08:00']])
+  expect(parseQuery('identifier=https://a.org/id|1')).toEqual([['identifier', 'https://a.org/id|1']])
+  expect(parseQuery('_sort&x=')).toEqual([])
 })
 
 test('pool 處理每個項目且不超過並行數', async () => {

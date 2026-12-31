@@ -2,7 +2,7 @@
 import { computed, onUnmounted, ref, shallowRef } from 'vue'
 import { summary } from './display'
 import { extractRefs, fhirGet, pool, reverseQueries, type Bundle, type Capability, type Resource, type ReverseQuery } from './fhir'
-import { trail, type GraphNode } from './graph'
+import { listPaths, trail, type GraphNode } from './graph'
 import RelatedTable from './RelatedTable.vue'
 import RelationGraph from './RelationGraph.vue'
 
@@ -32,6 +32,7 @@ const incoming = computed<GraphNode[]>(() =>
     query: q.query,
     param: found.value.some((o) => o.type === q.type && o.param !== q.param) ? q.param : undefined,
   })))
+const listType = computed(() => trail.value[0]?.type ?? props.type)
 const selected = computed(() => [...outgoing.value, ...incoming.value].find((n) => n.key === chosen.value))
 
 async function loadReverse(queries: ReverseQuery[]) {
@@ -80,7 +81,7 @@ load()
   <template v-else>
     <section class="stage" aria-label="關聯圖">
       <nav class="crumbs" aria-label="走過的路徑">
-        <RouterLink :to="`/${trail[0]?.type ?? type}`">{{ trail[0]?.type ?? type }} 清單</RouterLink>
+        <RouterLink class="back" :to="listPaths.get(listType) ?? `/${listType}`">← 返回 {{ listType }} 清單</RouterLink>
         <template v-for="t in trail" :key="t.path">
           <span aria-hidden="true">›</span>
           <RouterLink :to="t.path">{{ t.type }}・{{ t.name }}</RouterLink>

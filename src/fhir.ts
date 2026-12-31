@@ -74,6 +74,10 @@ export function pagePath(bundle: Bundle, relation: 'next' | 'previous', types: {
   return (types.has(last) ? '/' + last : '') + url.search
 }
 
+/** 解析手動輸入的查詢字串；+ 視為字面值，時區 +08:00 才不會變成空白。 */
+export const parseQuery = (input: string) =>
+  [...new URLSearchParams(input.replaceAll('+', '%2B'))].filter(([k, v]) => k && v)
+
 /** 只取符合條件的資源，排除 OperationOutcome 與 _include 帶出的項目。 */
 export const matches = (b: Bundle) =>
   (b.entry ?? []).filter((e) => e.resource && (e.search?.mode ?? 'match') === 'match').map((e) => e.resource!)

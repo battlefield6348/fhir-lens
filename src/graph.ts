@@ -4,6 +4,9 @@ import type { Ref } from './fhir'
 /** 走過的路徑，供關聯頁的麵包屑使用；進入清單頁時清空 */
 export const trail = ref<{ path: string; type: string; name: string }[]>([])
 
+/** 各類型清單最後一次的網址（含搜尋、排序與分頁），供關聯頁返回 */
+export const listPaths = new Map<string, string>()
+
 export interface GraphNode {
   key: string
   type: string

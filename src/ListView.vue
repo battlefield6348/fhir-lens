@@ -2,8 +2,8 @@
 import { computed, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter, type LocationQueryRaw } from 'vue-router'
 import { requiredColumns } from './display'
-import { fhirGet, matches, pagePath, type Bundle, type Capability } from './fhir'
-import { trail } from './graph'
+import { fhirGet, matches, pagePath, parseQuery, type Bundle, type Capability } from './fhir'
+import { listPaths, trail } from './graph'
 import { twCore } from './settings'
 
 const props = defineProps<{ type: string; cap: Capability }>()
@@ -25,6 +25,7 @@ const table = ref<HTMLElement>()
 const bundle = shallowRef<Bundle>()
 const error = ref('')
 const loading = ref(false)
+// 空字串代表自行輸入
 const field = ref((params.find((p) => p.name === 'name') ?? params.find((p) => p.name === '_id') ?? params[0])?.name ?? '')
 const value = ref('')
 
@@ -32,23 +33,26 @@ const rows = computed(() => (bundle.value ? matches(bundle.value) : []))
 const next = computed(() => bundle.value && pagePath(bundle.value, 'next', props.cap.types))
 const previous = computed(() => bundle.value && pagePath(bundle.value, 'previous', props.cap.types))
 const fieldInfo = computed(() => params.find((p) => p.name === field.value))
-const hint = computed(() =>
+const hint = computed(() => !field.value ? '例如 _sort=-_lastUpdated&_count=5' :
   ({ date: '例如 2024-01-01 或 ge2024-01-01', reference: '例如 Patient/123', token: '代碼或 system|代碼' })[fieldInfo.value?.type ?? ''] ?? '輸入搜尋值')
 
 const queryEntries = () =>
   Object.entries(route.query).flatMap(([k, v]) => (Array.isArray(v) ? v : [v]).map((x) => [k, x ?? ''] as [string, string]))
-const filters = computed(() => queryEntries().filter(([k]) => !['_sort', '_count', PAGE].includes(k)))
+const current = computed(() => queryEntries().filter(([k]) => k !== PAGE))
+const filters = computed(() => current.value.filter(([k]) => k !== '_count'))
 const sort = computed(() => String(route.query._sort ?? ''))
-const size = computed(() => SIZES.find((n) => String(n) === route.query._count) ?? SIZES[0])
+const size = computed(() => (/^[1-9]\d*$/.test(String(route.query._count)) ? Number(route.query._count) : SIZES[0]))
+const sizes = computed(() => [...new Set([...SIZES, size.value])].sort((a, b) => a - b))
 
 let controller: AbortController | undefined
 async function load() {
+  listPaths.set(props.type, route.fullPath)
   controller?.abort()
   const { signal } = (controller = new AbortController())
   loading.value = true
   error.value = ''
   try {
-    const query = new URLSearchParams(queryEntries().filter(([k]) => k !== PAGE))
+    const query = new URLSearchParams(current.value)
     query.set('_count', String(size.value))
     bundle.value = await fhirGet<Bundle>(String(route.query[PAGE] ?? `/${props.type}?${query}`), signal)
     table.value?.scrollTo({ top: 0 })
@@ -62,25 +66,29 @@ async function load() {
 watch(() => route.fullPath, () => route.path === ownPath && load(), { immediate: true })
 onUnmounted(() => controller?.abort())
 
-function go(entries: [string, string][], sortBy = sort.value, count = size.value) {
+function go(entries: [string, string][]) {
   const query: LocationQueryRaw = {}
-  for (const [k, v] of entries) query[k] = [...((query[k] as string[]) ?? []), v]
-  if (sortBy) query._sort = sortBy
-  if (count !== SIZES[0]) query._count = String(count)
+  for (const [k, v] of entries) {
+    if (k === PAGE) continue
+    // 排序與筆數只能有一個，後者取代前者；其他條件可重複（AND）
+    query[k] = ['_sort', '_count'].includes(k) ? v : [...((query[k] as string[]) ?? []), v]
+  }
   router.push({ path: ownPath, query })
 }
 function addFilter() {
-  if (!field.value || !value.value.trim()) return
-  go([...filters.value, [field.value, value.value.trim()]])
+  const input = value.value.trim()
+  if (!input) return
+  const added: [string, string][] = field.value ? [[field.value, input]] : parseQuery(input)
+  if (!added.length) return
+  go([...current.value, ...added])
   value.value = ''
 }
-const toggleSort = (p: string) => go(filters.value, sort.value === p ? '-' + p : p)
+// 清空等同移除該條件
+const editFilter = (f: [string, string], v: string) =>
+  go(current.value.flatMap((c): [string, string][] => (c !== f ? [c] : v ? [[f[0], v]] : [])))
+const toggleSort = (p: string) => go([...current.value, ['_sort', sort.value === p ? '-' + p : p]])
 const ariaSort = (p?: string) => (!p ? undefined : sort.value === p ? 'ascending' : sort.value === '-' + p ? 'descending' : 'none')
 const arrow = (p: string) => (sort.value === p ? '▲' : sort.value === '-' + p ? '▼' : '↕')
-watch(twCore, () => {
-  // 排序中的欄位消失時（含在詳細頁取消勾選後返回）一併取消排序，避免看不出目前的順序
-  if (sort.value && !columns.value.some((c) => c.sort === sort.value.replace(/^-/, ''))) go(filters.value, '')
-}, { immediate: true })
 const toPage = (page: string) => router.push({ path: ownPath, query: { ...route.query, [PAGE]: page } })
 </script>
 
@@ -88,15 +96,16 @@ const toPage = (page: string) => router.push({ path: ownPath, query: { ...route.
   <h1>{{ type }}</h1>
   <form class="search" @submit.prevent="addFilter">
     <select v-model="field" aria-label="搜尋欄位">
+      <option value="">自行輸入（_sort、_count…）</option>
       <option v-for="p in params" :key="p.name" :value="p.name">{{ p.name }}（{{ p.type }}）</option>
     </select>
-    <input v-model="value" type="search" aria-label="搜尋值" :placeholder="hint" />
+    <input v-model="value" type="search" aria-label="搜尋值" :placeholder="hint" :pattern="field ? undefined : '.+=.+'" :title="field ? undefined : '格式：參數=值，多個以 & 分隔'" />
     <button>搜尋</button>
   </form>
   <ul v-if="filters.length" class="chips" aria-label="目前的搜尋條件">
-    <li v-for="([k, v], i) in filters" :key="i">
-      {{ k }} = {{ v }}
-      <button :aria-label="`移除條件 ${k}`" @click="go(filters.filter((_, j) => j !== i))">✕</button>
+    <li v-for="(f, i) in filters" :key="i">
+      <label>{{ f[0] }} = <input :value="f[1]" :size="Math.max(f[1].length, 4)" @change="editFilter(f, ($event.target as HTMLInputElement).value.trim())" /></label>
+      <button :aria-label="`移除條件 ${f[0]}`" @click="go(current.filter((c) => c !== f))">✕</button>
     </li>
   </ul>
 
@@ -128,8 +137,8 @@ const toPage = (page: string) => router.push({ path: ownPath, query: { ...route.
     <button :disabled="!next || loading" @click="toPage(next!)">下一頁</button>
     <label>
       每頁
-      <select :value="size" @change="go(filters, sort, Number(($event.target as HTMLSelectElement).value))">
-        <option v-for="n in SIZES" :key="n" :value="n">{{ n }} 筆</option>
+      <select :value="size" @change="go([...current, ['_count', ($event.target as HTMLSelectElement).value]])">
+        <option v-for="n in sizes" :key="n" :value="n">{{ n }} 筆</option>
       </select>
     </label>
     <span role="status">{{ loading ? '載入中…' : bundle?.total != null ? `共 ${bundle.total} 筆` : '' }}</span>
